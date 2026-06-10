@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>⚠ Alerta de Seguridad del Sistema</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #070a07;
+      color: #00e535;
+      font-family: 'Courier New', Courier, monospace;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    /* Scanlines */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0,0,0,0.18) 0px,
+        rgba(0,0,0,0.18) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    .screen { display: none; width: 100%; max-width: 580px; flex-direction: column; align-items: center; gap: 14px; }
+    .screen.active { display: flex; }
+
+    /* Terminal box */
+    .tbox {
+      width: 100%;
+      border: 1px solid #00e535;
+      padding: 14px 16px;
+      position: relative;
+      background: rgba(0,229,53,0.03);
+    }
+    .tbox-title {
+      position: absolute;
+      top: -9px;
+      left: 12px;
+      background: #070a07;
+      padding: 0 8px;
+      font-size: 11px;
+      color: #00e535;
+      letter-spacing: 1px;
+    }
+
+    /* Warning header */
+    .warn-header {
+      text-align: center;
+      border: 2px solid #ff2222;
+      padding: 14px;
+      background: rgba(255,0,0,0.07);
+      width: 100%;
+      animation: redpulse 1.4s ease-in-out infinite;
+    }
+    @keyframes redpulse {
+      0%,100% { box-shadow: 0 0 8px #ff2222; }
+      50%      { box-shadow: 0 0 28px #ff2222, 0 0 60px rgba(255,0,0,0.3); }
+    }
+
+    .warn-title {
+      font-size: clamp(18px, 5vw, 26px);
+      font-weight: bold;
+      color: #ff2222;
+      letter-spacing: 2px;
+      text-shadow: 0 0 14px #ff2222;
+    }
+    .warn-sub {
+      font-size: 11px;
+      color: #aaa;
+      margin-top: 4px;
+      letter-spacing: 1px;
+    }
+
+    /* Log lines */
+    .log { font-size: 13px; line-height: 1.9; }
+    .log span { margin-left: 4px; }
+    .c-green  { color: #00e535; }
+    .c-yellow { color: #f5d500; }
+    .c-red    { color: #ff4444; }
+    .c-gray   { color: #666; }
+    .c-cyan   { color: #00d4ff; }
+
+    .hidden { display: none !important; }
+
+    /* Button */
+    .btn {
+      background: transparent;
+      border: 2px solid #ff2222;
+      color: #ff2222;
+      padding: 12px 32px;
+      font-family: 'Courier New', monospace;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-top: 6px;
+      transition: all 0.2s;
+      animation: redpulse 1.4s ease-in-out infinite;
+    }
+    .btn:hover  { background: #ff2222; color: #000; }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; animation: none; }
+
+    /* Countdown */
+    .countdown-wrap { text-align: center; padding: 30px 0; width: 100%; }
+    .countdown-num {
+      font-size: clamp(80px, 20vw, 110px);
+      color: #ff2222;
+      text-shadow: 0 0 30px #ff2222;
+      line-height: 1;
+      animation: redpulse 0.6s ease-in-out infinite;
+    }
+    .countdown-label { color: #f5d500; font-size: 14px; letter-spacing: 2px; margin-top: 12px; }
+    .scan-bar-wrap { width: 100%; margin-top: 16px; }
+    .scan-bar {
+      width: 100%;
+      height: 16px;
+      background: #001200;
+      border: 1px solid #00e535;
+      overflow: hidden;
+    }
+    .scan-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #003300, #00e535);
+      width: 0%;
+      transition: width 0.08s linear;
+    }
+    .scan-pct { font-size: 12px; color: #00e535; margin-top: 4px; }
+
+    /* Reveal */
+    .reveal-title {
+      font-size: clamp(16px, 4.5vw, 22px);
+      font-weight: bold;
+      color: #ff2222;
+      text-align: center;
+      letter-spacing: 2px;
+      text-shadow: 0 0 16px #ff2222;
+      animation: redpulse 1.4s ease-in-out infinite;
+    }
+    #memeCanvas { max-width: 100%; border: 3px solid #ff2222; display: block; }
+
+    .reveal-msg {
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.8;
+      color: #00e535;
+    }
+    .reveal-msg .victim-name { color: #f5d500; font-size: 17px; font-weight: bold; }
+    .reveal-msg .autor-name  { color: #00d4ff; }
+
+    .dl-btn {
+      background: transparent;
+      border: 1px solid #00e535;
+      color: #00e535;
+      padding: 9px 22px;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: all 0.2s;
+      margin-top: 4px;
+    }
+    .dl-btn:hover { background: #00e535; color: #000; }
+
+    video { display: none; }
+
+    /* Footer */
+    .footer { font-size: 10px; color: #1a3a1a; text-align: center; margin-top: 4px; }
+  </style>
+</head>
+<body>
+
+<video id="vid" autoplay playsinline muted></video>
+
+<!-- ═══════════════ PANTALLA 1: INTRO ═══════════════ -->
+<div class="screen active" id="s-intro">
+
+  <div class="warn-header">
+    <div class="warn-title">⚠ ALERTA DE SEGURIDAD ⚠</div>
+    <div class="warn-sub">INTRUSION DETECTION SYSTEM — MÓDULO DE DIAGNÓSTICO v4.1</div>
+  </div>
+
+  <div class="tbox">
+    <div class="tbox-title">[ ESCANEO DE RED ACTIVO ]</div>
+    <div class="log" id="log-net">
+      <div>> Iniciando módulo de detección... <span class="c-green">OK</span></div>
+    </div>
+  </div>
+
+  <div class="tbox">
+    <div class="tbox-title">[ ESTADO DEL SISTEMA ]</div>
+    <div class="log">
+      <div>Firewall .............. <span class="c-red">COMPROMETIDO</span></div>
+      <div>Antivirus ............. <span class="c-yellow">DESHABILITADO</span></div>
+      <div>Puertos expuestos ..... <span class="c-red">22, 80, 443, 3306, 8080</span></div>
+      <div>Intentos de acceso .... <span class="c-red" id="intents">---</span></div>
+      <div>Ubicación aprox. ...... <span class="c-yellow" id="loc-fake">Obteniendo...</span></div>
+    </div>
+  </div>
+
+  <button class="btn" id="btn-scan" onclick="startScan()">▶ VERIFICAR MI SEGURIDAD</button>
+
+  <div class="footer">Sistema de diagnóstico certificado — uso exclusivo de seguridad</div>
+</div>
+
+<!-- ═══════════════ PANTALLA 2: CUENTA REGRESIVA ═══════════════ -->
+<div class="screen" id="s-count">
+  <div class="countdown-wrap">
+    <div class="countdown-label">ESCANEANDO CÁMARA DE SEGURIDAD...</div>
+    <div class="countdown-num" id="cnt">3</div>
+    <div class="scan-bar-wrap">
+      <div class="scan-bar"><div class="scan-fill" id="scan-fill"></div></div>
+      <div class="scan-pct" id="scan-pct">0%</div>
+    </div>
+    <div class="countdown-label" style="margin-top:12px;" id="scan-msg">Analizando entorno...</div>
+  </div>
+</div>
+
+<!-- ═══════════════ PANTALLA 3: REVEAL ═══════════════ -->
+<div class="screen" id="s-reveal">
+  <div class="reveal-title">🔓 HACKERMAN IDENTIFICADO 🔓</div>
+  <canvas id="memeCanvas"></canvas>
+  <div class="reveal-msg">
+    <div>
+      <span class="victim-name" id="r-nombre"></span>, te cachamos 😂😂
+    </div>
+    <div style="color:#666; font-size:12px; margin-top:4px;">
+      Broma enviada por <span class="autor-name" id="r-autor"></span>
+    </div>
+  </div>
+  <button class="dl-btn" onclick="downloadMeme()">⬇ Guardar foto de evidencia</button>
+  <button class="dl-btn" onclick="reiniciar()" style="border-color:#555; color:#555;">↺ Probar de nuevo</button>
+</div>
+
+<script>
+  // ─── Parámetros de URL ───────────────────────────────────────────────
+  // Uso: hackerman.html?nombre=Carlos&autor=Pedro
+  const p      = new URLSearchParams(location.search);
+  const nombre = p.get('nombre') || 'DESCONOCIDO';
+  const autor  = p.get('autor')  || 'tu amigo';
+
+  document.getElementById('r-nombre').textContent = nombre;
+  document.getElementById('r-autor').textContent  = autor;
+
+  // ─── Animación de intro ──────────────────────────────────────────────
+  const logLines = [
+    { t: 600,  html: '> Detectando dispositivo... <span class="c-yellow">Android / Mobile</span>' },
+    { t: 1300, html: '> IP local detectada: <span class="c-cyan" id="ip-span">---</span>' },
+    { t: 2100, html: '> <span class="c-red">⚠ VULNERABILIDAD CRÍTICA encontrada (CVE-2024-7731)</span>' },
+    { t: 2900, html: '> Usuario objetivo: <span class="c-red" style="font-weight:bold">' + nombre.toUpperCase() + '</span>' },
+    { t: 3500, html: '> Recomendación: ejecute diagnóstico completo <span class="c-yellow">URGENTE</span>' },
+  ];
+
+  const logEl = document.getElementById('log-net');
+  logLines.forEach(({ t, html }) => {
+    setTimeout(() => {
+      const d = document.createElement('div');
+      d.innerHTML = html;
+      logEl.appendChild(d);
+    }, t);
+  });
+
+  // IP y ubicación falsos
+  const fakeIP  = `192.168.${rnd(1,254)}.${rnd(1,254)}`;
+  const ciudades = ['Ciudad de Guatemala', 'Mixco', 'Villa Nueva', 'Quetzaltenango', 'Escuintla'];
+  const ciudad  = ciudades[Math.floor(Math.random() * ciudades.length)];
+  setTimeout(() => {
+    const el = document.getElementById('ip-span');
+    if (el) el.textContent = fakeIP;
+  }, 1350);
+  document.getElementById('intents').textContent = rnd(1800, 5400).toLocaleString();
+  setTimeout(() => {
+    document.getElementById('loc-fake').textContent = ciudad + ', Guatemala';
+  }, 400);
+
+  function rnd(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+
+  // ─── Cambio de pantalla ──────────────────────────────────────────────
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  // ─── Inicio del scan (pide cámara) ──────────────────────────────────
+  let mediaStream = null;
+  const video = document.getElementById('vid');
+
+  async function startScan() {
+    const btn = document.getElementById('btn-scan');
+    btn.disabled = true;
+    btn.textContent = 'Accediendo al sistema...';
+
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      video.srcObject = mediaStream;
+      await video.play();
+      showScreen('s-count');
+      runCountdown();
+    } catch (err) {
+      // El usuario negó el permiso — broma sin foto
+      showNoCam();
+    }
+  }
+
+  // ─── Cuenta regresiva + barra de progreso ────────────────────────────
+  const scanMsgs = [
+    'Analizando entorno...',
+    'Identificando objetivo...',
+    'Capturando evidencia...',
+    '¡Procesando imagen! 😈',
+  ];
+
+  function runCountdown() {
+    let count = 3;
+    let pct   = 0;
+    const fillEl  = document.getElementById('scan-fill');
+    const pctEl   = document.getElementById('scan-pct');
+    const cntEl   = document.getElementById('cnt');
+    const msgEl   = document.getElementById('scan-msg');
+    const total   = 3000; // ms totales
+    const step    = 60;   // ms por tick
+
+    const ticker = setInterval(() => {
+      pct = Math.min(100, pct + (100 / (total / step)));
+      fillEl.style.width = pct + '%';
+      pctEl.textContent  = Math.round(pct) + '%';
+      msgEl.textContent  = scanMsgs[Math.floor(pct / 28)] || scanMsgs[3];
+    }, step);
+
+    const cntInterval = setInterval(() => {
+      count--;
+      cntEl.textContent = count <= 0 ? '📸' : count;
+      if (count <= 0) {
+        clearInterval(cntInterval);
+        clearInterval(ticker);
+        setTimeout(capturePhoto, 300);
+      }
+    }, 1000);
+  }
+
+  // ─── Captura y meme ──────────────────────────────────────────────────
+  function capturePhoto() {
+    const canvas = document.getElementById('memeCanvas');
+    const ctx    = canvas.getContext('2d');
+
+    const W = video.videoWidth  || 640;
+    const H = video.videoHeight || 480;
+    canvas.width  = W;
+    canvas.height = H;
+
+    // 1. Foto base
+    ctx.drawImage(video, 0, 0, W, H);
+
+    // 2. Tinte verde hacker sutil
+    ctx.fillStyle = 'rgba(0,229,53,0.10)';
+    ctx.fillRect(0, 0, W, H);
+
+    // 3. Scanlines
+    for (let y = 0; y < H; y += 3) {
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.fillRect(0, y, W, 1);
+    }
+
+    // 4. Borde rojo
+    ctx.strokeStyle = '#ff2222';
+    ctx.lineWidth = Math.max(4, W * 0.008);
+    ctx.strokeRect(2, 2, W - 4, H - 4);
+
+    // 5. Banner superior
+    const banH = Math.round(H * 0.12);
+    ctx.fillStyle = 'rgba(0,0,0,0.82)';
+    ctx.fillRect(0, 0, W, banH);
+    ctx.fillStyle = '#ff2222';
+    ctx.font = `bold ${Math.round(banH * 0.52)}px Courier New`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⚠  HACKERMAN IDENTIFICADO  ⚠', W / 2, banH / 2);
+
+    // 6. Caja de detección (centrada, proporcional)
+    const bx = W * 0.28, by = H * 0.20, bw = W * 0.44, bh = H * 0.52;
+    ctx.strokeStyle = '#00e535';
+    ctx.lineWidth   = 2;
+    ctx.setLineDash([10, 6]);
+    ctx.strokeRect(bx, by, bw, bh);
+    ctx.setLineDash([]);
+
+    // Corchetes de esquinas
+    const cs = Math.round(W * 0.045);
+    ctx.strokeStyle = '#ff2222';
+    ctx.lineWidth   = Math.max(3, W * 0.005);
+    [[bx,by,'tl'],[bx+bw,by,'tr'],[bx,by+bh,'bl'],[bx+bw,by+bh,'br']].forEach(([cx,cy,pos]) => {
+      ctx.beginPath();
+      const dx = pos.includes('r') ? -cs : cs;
+      const dy = pos.includes('b') ? -cs : cs;
+      ctx.moveTo(cx, cy + dy); ctx.lineTo(cx, cy); ctx.lineTo(cx + dx, cy);
+      ctx.stroke();
+    });
+
+    // Etiqueta sobre la caja
+    ctx.fillStyle   = '#00e535';
+    ctx.font        = `${Math.round(W * 0.025)}px Courier New`;
+    ctx.textAlign   = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('TARGET: ' + nombre.toUpperCase(), bx, by - 8);
+
+    // 7. Banner inferior
+    const bot = H - Math.round(H * 0.13);
+    ctx.fillStyle = 'rgba(0,0,0,0.82)';
+    ctx.fillRect(0, bot, W, H - bot);
+
+    ctx.fillStyle   = '#f5d500';
+    ctx.font        = `bold ${Math.round((H - bot) * 0.5)}px Courier New`;
+    ctx.textAlign   = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('TE CACHAMOS 😂  — Broma de ' + autor, W / 2, bot + (H - bot) / 2);
+
+    // 8. Detener cámara
+    if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+
+    showScreen('s-reveal');
+  }
+
+  // ─── Sin cámara ──────────────────────────────────────────────────────
+  function showNoCam() {
+    const canvas = document.getElementById('memeCanvas');
+    const ctx    = canvas.getContext('2d');
+    canvas.width  = 480;
+    canvas.height = 280;
+
+    ctx.fillStyle = '#0a0a0a';
+    ctx.fillRect(0, 0, 480, 280);
+
+    ctx.strokeStyle = '#ff2222';
+    ctx.lineWidth   = 3;
+    ctx.strokeRect(3, 3, 474, 274);
+
+    ctx.textAlign   = 'center';
+    ctx.textBaseline = 'middle';
+
+    ctx.fillStyle = '#00e535';
+    ctx.font      = 'bold 22px Courier New';
+    ctx.fillText('Cámara bloqueada...', 240, 90);
+
+    ctx.fillStyle = '#ff2222';
+    ctx.font      = 'bold 26px Courier New';
+    ctx.fillText('¡PERO TE CACHAMOS IGUAL! 😂', 240, 150);
+
+    ctx.fillStyle = '#555';
+    ctx.font      = '15px Courier New';
+    ctx.fillText('Broma de: ' + autor, 240, 230);
+
+    showScreen('s-reveal');
+  }
+
+  // ─── Descargar meme ──────────────────────────────────────────────────
+  function downloadMeme() {
+    const a    = document.createElement('a');
+    a.download = 'hackerman_' + nombre.replace(/\s+/g, '_') + '.png';
+    a.href     = document.getElementById('memeCanvas').toDataURL('image/png');
+    a.click();
+  }
+
+  // ─── Reiniciar ───────────────────────────────────────────────────────
+  function reiniciar() {
+    document.getElementById('scan-fill').style.width = '0%';
+    document.getElementById('scan-pct').textContent  = '0%';
+    document.getElementById('cnt').textContent       = '3';
+    const btn = document.getElementById('btn-scan');
+    btn.disabled = false;
+    btn.textContent = '▶ VERIFICAR MI SEGURIDAD';
+    showScreen('s-intro');
+  }
+</script>
+</body>
+</html>
